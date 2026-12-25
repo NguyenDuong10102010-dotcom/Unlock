@@ -16,12 +16,11 @@ jobs:
       - name: Checkout mã nguồn
         uses: actions/checkout@v4
 
-      # 1. Cài Theos tiêu chuẩn (dùng cho Rootful & Rootless)
-      - name: Cài Theos tiêu chuẩn + SDK
+      - name: Cài Theos + SDK
         run: |
           set -e
           export THEOS=$HOME/theos
-          git clone --recursive --depth=1 https://github.com/theos/theos.git $THEOS
+          git clone --recursive --depth=1 --shallow-submodules https://github.com/theos/theos.git $THEOS
           brew install ldid 2>/dev/null || true
 
           mkdir -p $THEOS/sdks
@@ -34,47 +33,46 @@ jobs:
           echo "THEOS=$THEOS" >> $GITHUB_ENV
           echo "$HOME/theos/bin" >> $GITHUB_PATH
 
-      # 2. Build Rootful (dùng Theos tiêu chuẩn)
+      # 1. Build Rootless (lấy cả .deb và .dylib cho TrollFools)
+      - name: Build Rootless
+        run: |
+          set -e
+          rm -rf packages .theos
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
+          mkdir -p artifacts
+          cp packages/*.deb artifacts/UnlockProPainuzz-rootless.deb
+          DYLIB=$(find .theos/obj -name "UnlockProPainuzz.dylib" | head -n 1)
+          cp "$DYLIB" artifacts/UnlockProPainuzz.dylib
+          ls -lh artifacts/
+
+      # 2. Build Rootful
       - name: Build Rootful
         run: |
+          set -e
           rm -rf packages .theos
           make package FINALPACKAGE=1
           mkdir -p artifacts
           cp packages/*.deb artifacts/UnlockProPainuzz-rootful.deb
 
-      # 3. Build Rootless (dùng Theos tiêu chuẩn)
-      - name: Build Rootless
-        run: |
-          rm -rf packages .theos
-          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
-          mkdir -p artifacts
-          cp packages/*.deb artifacts/UnlockProPainuzz-rootless.deb
-
-      # 4. Cài Theos của roothide (chỉ dùng cho bước Roothide)
-      - name: Cài Theos roothide fork
+      # 3. Cài Theos roothide + Build Roothide
+      - name: Build Roothide
         run: |
           set -e
           export THEOS=$HOME/theos-roothide
-          git clone --recursive --depth=1 https://github.com/roothide/theos.git $THEOS
-          # Copy SDK đã tải ở bước trên sang Theos mới
+          git clone --recursive --depth=1 --shallow-submodules https://github.com/roothide/theos.git $THEOS
           mkdir -p $THEOS/sdks
           cp -R $HOME/theos/sdks/iPhoneOS16.5.sdk $THEOS/sdks/
-
           echo "THEOS=$THEOS" >> $GITHUB_ENV
-          echo "$HOME/theos-roothide/bin" >> $GITHUB_PATH
-
-      # 5. Build Roothide (dùng Theos roothide fork)
-      - name: Build Roothide
-        run: |
           rm -rf packages .theos
           make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide
           mkdir -p artifacts
           cp packages/*.deb artifacts/UnlockProPainuzz-roothide.deb
 
-      # 6. Upload tất cả .deb
-      - name: Upload .deb
+      # 4. Upload tất cả (.dylib luôn được upload kể cả bước Roothide lỗi)
+      - name: Upload files
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: UnlockProPainuzz-debs
-          path: artifacts/*.deb
+          name: UnlockProPainuzz-Files
+          path: artifacts/*
           retention-days: 30
