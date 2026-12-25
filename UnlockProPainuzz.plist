@@ -1,0 +1,4 @@
+{ Filter = { Bundles = (
+    "com.frontierdesign.videostar",
+    "com.frontierdesign.videostar.pro"
+); }; }
