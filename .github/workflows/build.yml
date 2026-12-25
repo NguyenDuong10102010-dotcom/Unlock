@@ -16,7 +16,8 @@ jobs:
       - name: Checkout mã nguồn
         uses: actions/checkout@v4
 
-      - name: Cài Theos + SDK
+      # 1. Cài Theos tiêu chuẩn (dùng cho Rootful & Rootless)
+      - name: Cài Theos tiêu chuẩn + SDK
         run: |
           set -e
           export THEOS=$HOME/theos
@@ -33,6 +34,7 @@ jobs:
           echo "THEOS=$THEOS" >> $GITHUB_ENV
           echo "$HOME/theos/bin" >> $GITHUB_PATH
 
+      # 2. Build Rootful (dùng Theos tiêu chuẩn)
       - name: Build Rootful
         run: |
           rm -rf packages .theos
@@ -40,6 +42,7 @@ jobs:
           mkdir -p artifacts
           cp packages/*.deb artifacts/UnlockProPainuzz-rootful.deb
 
+      # 3. Build Rootless (dùng Theos tiêu chuẩn)
       - name: Build Rootless
         run: |
           rm -rf packages .theos
@@ -47,6 +50,20 @@ jobs:
           mkdir -p artifacts
           cp packages/*.deb artifacts/UnlockProPainuzz-rootless.deb
 
+      # 4. Cài Theos của roothide (chỉ dùng cho bước Roothide)
+      - name: Cài Theos roothide fork
+        run: |
+          set -e
+          export THEOS=$HOME/theos-roothide
+          git clone --recursive --depth=1 https://github.com/roothide/theos.git $THEOS
+          # Copy SDK đã tải ở bước trên sang Theos mới
+          mkdir -p $THEOS/sdks
+          cp -R $HOME/theos/sdks/iPhoneOS16.5.sdk $THEOS/sdks/
+
+          echo "THEOS=$THEOS" >> $GITHUB_ENV
+          echo "$HOME/theos-roothide/bin" >> $GITHUB_PATH
+
+      # 5. Build Roothide (dùng Theos roothide fork)
       - name: Build Roothide
         run: |
           rm -rf packages .theos
@@ -54,6 +71,7 @@ jobs:
           mkdir -p artifacts
           cp packages/*.deb artifacts/UnlockProPainuzz-roothide.deb
 
+      # 6. Upload tất cả .deb
       - name: Upload .deb
         uses: actions/upload-artifact@v4
         with:
