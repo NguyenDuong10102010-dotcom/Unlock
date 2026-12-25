@@ -1,0 +1,77 @@
+name: Build UnlockProPainuzz
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build all variants
+    runs-on: macos-14
+
+    steps:
+      # ──────────────── 1. Lấy mã nguồn ────────────────
+      - name: Checkout mã nguồn
+        uses: actions/checkout@v4
+
+      # ──────────────── 2. Cài Theos ────────────────
+      - name: Cài Theos + SDK
+        run: |
+          set -e
+          export THEOS=$HOME/theos
+          git clone --recursive --depth=1 https://github.com/theos/theos.git $THEOS
+
+          # Cài ldid (cần cho ký binary)
+          brew install ldid 2>/dev/null || true
+
+          # Tải SDK iOS 16.5
+          mkdir -p $THEOS/sdks
+          curl -sSL https://github.com/theos/sdks/releases/download/master/iPhoneOS16.5.sdk.tar.xz \
+            -o /tmp/sdk.tar.xz
+          tar -xJf /tmp/sdk.tar.xz -C $THEOS/sdks/
+
+          echo "THEOS=$THEOS" >> $GITHUB_ENV
+          echo "$HOME/theos/bin" >> $GITHUB_PATH
+          echo "✅ Theos cài xong tại $THEOS"
+
+      # ──────────────── 3. Build 3 biến thể ────────────────
+      - name: Build Rootful (jailbreak cũ)
+        run: |
+          make clean
+          make package FINALPACKAGE=1
+          mkdir -p artifacts
+          cp packages/*.deb artifacts/UnlockProPainuzz-rootful.deb
+          echo "Rootful built"
+
+      - name: Build Rootless (Dopamine / palera1n / TrollStore)
+        run: |
+          make clean
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
+          mkdir -p artifacts
+          cp packages/*.deb artifacts/UnlockProPainuzz-rootless.deb
+          echo "Rootless built"
+
+      - name: Build Roothide (roothide bootstrap)
+        run: |
+          make clean
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide
+          mkdir -p artifacts
+          cp packages/*.deb artifacts/UnlockProPainuzz-roothide.deb
+          echo "Roothide built"
+
+      # ──────────────── 4. Kiểm tra & upload ────────────────
+      - name: Liệt kê file đã build
+        run: |
+          echo "===== Artifacts ====="
+          ls -lh artifacts/
+          file artifacts/*.deb
+
+      - name: Upload .deb làm artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: UnlockProPainuzz-debs
+          path: artifacts/*.deb
+          retention-days: 30
