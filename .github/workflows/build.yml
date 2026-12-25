@@ -3,17 +3,21 @@ name: Build UnlockProPainuzz
 on:
   push:
     branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
   build:
     name: Build all variants
-    runs-on: macos-15
+    runs-on: macos-15-intel
 
     steps:
+      # 1. Lấy mã nguồn
       - name: Checkout mã nguồn
         uses: actions/checkout@v4
 
+      # 2. Cài Theos + SDK iOS
       - name: Cài Theos + SDK
         run: |
           set -e
@@ -22,6 +26,7 @@ jobs:
           brew install ldid 2>/dev/null || true
 
           mkdir -p $THEOS/sdks
+          # Tải SDK trực tiếp từ releases (dùng latest/download tránh link chết)
           curl -fsSL -o $THEOS/sdks/iPhoneOS16.5.sdk.tar.xz \
             https://github.com/theos/sdks/releases/latest/download/iPhoneOS16.5.sdk.tar.xz
 
@@ -31,6 +36,7 @@ jobs:
           echo "THEOS=$THEOS" >> $GITHUB_ENV
           echo "$HOME/theos/bin" >> $GITHUB_PATH
 
+      # 3. Build 3 biến thể (Rootful / Rootless / Roothide)
       - name: Build Rootful
         run: |
           make clean
@@ -52,8 +58,10 @@ jobs:
           mkdir -p artifacts
           cp packages/*.deb artifacts/UnlockProPainuzz-roothide.deb
 
+      # 4. Upload file .deb
       - name: Upload .deb
         uses: actions/upload-artifact@v4
         with:
           name: UnlockProPainuzz-debs
           path: artifacts/*.deb
+          retention-days: 30
