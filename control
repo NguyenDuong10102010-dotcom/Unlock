@@ -1,0 +1,9 @@
+Package: com.painuzz.unlockvideostar
+Name: UnlockProPainuzz
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: Mở khóa toàn bộ gói Pro/VIP All-Access + Anti-Crash cho Video Star.
+Maintainer: Painuzz
+Author: Painuzz
+Section: Tweaks
+Depends: mobilesubstrate
